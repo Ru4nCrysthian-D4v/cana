@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PCTB | Recepção de Cana e Pagamento por Sacarose — Grupo 1</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+
+<style>
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+:root{
+  --bg-void:#0a0a0c;
+  --line:rgba(255,255,255,0.07);
+  --line-strong:rgba(255,255,255,0.14);
+  --gold:#c99a4a;
+  --gold-soft:#e0b869;
+  --green:#5a9c68;
+  --green-soft:#7fbf8c;
+  --red:#b6503f;
+  --red-soft:#d97361;
+  --text-1:#f2f3f5;
+  --text-2:#9a9fa8;
+  --text-3:#5e6470;
+  --mono:'JetBrains Mono', monospace;
+  --font:'Inter', sans-serif;
+}
+
+html, body{
+  height:100%; width:100%; overflow:hidden;
+  background:var(--bg-void); font-family:var(--font); color:var(--text-1);
+}
+::selection{ background:var(--gold); color:#0a0a0c; }
+a{ color:inherit; }
+
+/* ===================== LOADING ===================== */
+#loading-screen{
+  position:fixed; inset:0; z-index:9999; background:var(--bg-void);
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:20px; transition:opacity .8s ease, visibility .8s ease;
+}
+#loading-screen.hidden{ opacity:0; visibility:hidden; pointer-events:none; }
+.loading-mark{ font-family:var(--mono); font-size:11px; letter-spacing:5px; text-transform:uppercase; color:var(--text-3); opacity:0; }
+.loading-title{ font-size:clamp(20px,2.6vw,28px); font-weight:700; letter-spacing:.5px; color:var(--text-1); opacity:0; }
+.loading-status{ font-family:var(--mono); font-size:11.5px; color:var(--text-2); letter-spacing:1px; height:18px; opacity:0; }
+.loading-bar-track{ width:260px; height:1px; background:var(--line); opacity:0; position:relative; }
+.loading-bar-fill{ height:100%; width:0%; background:var(--gold); }
+.loading-percent{ font-family:var(--mono); font-size:11px; color:var(--text-3); opacity:0; }
+
+/* ===================== FUNDO ===================== */
+#bg-layer{ position:fixed; inset:0; z-index:0; background:var(--bg-void); }
+.bg-grid{
+  position:absolute; inset:0;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+  background-size:64px 64px;
+  mask-image:radial-gradient(ellipse at 50% 40%, black 40%, transparent 85%);
+}
+.bg-glow{
+  position:absolute; width:56vw; height:56vw; border-radius:50%;
+  top:-20%; left:50%; transform:translateX(-50%);
+  background:radial-gradient(circle, rgba(201,154,74,0.05), transparent 70%);
+  filter:blur(40px);
+}
+.vignette{
+  position:fixed; inset:0; z-index:3; pointer-events:none;
+  background:radial-gradient(ellipse at center, transparent 55%, rgba(10,10,12,0.7) 100%);
+}
+
+/* ===================== HEADER ===================== */
+header{
+  position:fixed; top:0; left:0; right:0; height:54px; z-index:100;
+  display:flex; align-items:center; justify-content:space-between;
+  padding:0 40px; background:rgba(10,10,12,0.75);
+  backdrop-filter:blur(10px); border-bottom:1px solid var(--line);
+}
+.brand{ display:flex; align-items:center; gap:10px; font-size:11.5px; letter-spacing:1.5px; font-weight:600; color:var(--text-1); }
+.brand .dot{ width:6px; height:6px; background:var(--gold); border-radius:50%; }
+.brand span{ color:var(--text-3); font-weight:400; }
+.counter{ font-family:var(--mono); font-size:11px; color:var(--text-3); letter-spacing:1px; }
+.counter b{ color:var(--gold-soft); }
+.progress-track{ position:fixed; top:54px; left:0; right:0; height:1px; background:var(--line); z-index:100; }
+.progress-fill{ height:100%; width:0%; background:var(--gold); transition:width .6s cubic-bezier(.65,0,.35,1); }
+
+/* ===================== SLIDES BASE ===================== */
+.presentation{ position:relative; width:100%; height:100vh; z-index:10; }
+.slide{
+  position:absolute; inset:0; padding:90px 80px 80px;
+  display:flex; flex-direction:column; justify-content:center;
+  opacity:0; visibility:hidden; pointer-events:none; overflow-y:auto;
+}
+.slide.active{ opacity:1; visibility:visible; pointer-events:auto; }
+.slide::-webkit-scrollbar{ width:5px; }
+.slide::-webkit-scrollbar-thumb{ background:var(--line-strong); }
+
+.owner-tag{
+  font-family:var(--mono); font-size:9.5px; letter-spacing:2px; text-transform:uppercase;
+  color:var(--text-3); margin-bottom:14px;
+}
+.owner-tag b{ color:var(--gold-soft); }
+
+.q-title{
+  font-size:clamp(24px,3vw,38px); font-weight:800; letter-spacing:-.5px; line-height:1.2;
+  color:var(--text-1); max-width:760px; margin-bottom:8px;
+}
+.q-title + .q-subtitle{ margin-bottom:30px; }
+.q-subtitle{
+  font-size:13.5px; color:var(--text-2); max-width:600px; line-height:1.55; margin-bottom:30px;
+}
+
+/* ===================== FLUXO PRINCIPAL (linha única, revelação sequencial) ===================== */
+.flow-line{ position:relative; margin:10px 0 26px; }
+.flow-track{
+  position:relative; height:1px; background:var(--line); width:100%;
+  margin:0 0 26px;
+}
+.flow-progress{
+  position:absolute; top:0; left:0; height:1px; width:0%; background:var(--gold);
+}
+.flow-labels{ display:flex; justify-content:space-between; gap:6px; }
+.flow-labels .fl-item{
+  text-align:center; flex:1; opacity:.25; cursor:pointer; padding:8px 4px; border-radius:2px;
+  transition:opacity .4s ease, transform .3s ease;
+}
+.flow-labels .fl-item.seen{ opacity:1; }
+.flow-labels .fl-item:hover{ transform:translateY(-3px); }
+.flow-labels .fl-item .fl-dot{
+  width:7px; height:7px; border-radius:50%; background:var(--text-3); margin:0 auto 8px;
+  transition:background .3s ease, box-shadow .3s ease;
+}
+.flow-labels .fl-item.seen .fl-dot{ background:var(--gold); box-shadow:0 0 10px rgba(201,154,74,.5); }
+.flow-labels .fl-item.critical .fl-dot{ width:10px; height:10px; }
+.flow-labels .fl-item .fl-name{ font-size:10.5px; font-weight:700; color:var(--text-2); letter-spacing:.3px; transition:color .3s ease; }
+.flow-labels .fl-item.seen .fl-name{ color:var(--text-1); }
+.flow-labels .fl-item.critical.seen .fl-name{ color:var(--gold-soft); }
+.flow-labels .fl-item:hover .fl-name{ color:var(--gold-soft); }
+.flow-labels .fl-item .fl-sub{
+  font-size:9.5px; color:var(--text-3); margin-top:5px; line-height:1.35; opacity:0; transition:opacity .3s ease .1s;
+}
+.flow-labels .fl-item.seen .fl-sub{ opacity:1; }
+
+.critical-callout{
+  text-align:center; margin:0 auto; max-width:440px; opacity:0; height:0; overflow:hidden;
+  transition:opacity .4s ease;
+}
+.critical-callout.show{ opacity:1; height:auto; margin-top:6px; margin-bottom:10px; }
+.critical-callout .cc-tag{ font-family:var(--mono); font-size:9.5px; letter-spacing:2px; color:var(--gold-soft); text-transform:uppercase; }
+.critical-callout .cc-value{ font-size:16px; font-weight:800; color:var(--text-1); margin-top:4px; }
+.critical-callout .cc-note{ font-size:11.5px; color:var(--text-2); margin-top:6px; line-height:1.5; }
+
+.step-controls{ display:flex; align-items:center; gap:14px; margin-top:8px; }
+.step-btn{
+  font-family:var(--mono); font-size:11px; letter-spacing:1px; color:var(--text-2);
+  border:1px solid var(--line); background:transparent; padding:7px 16px; cursor:pointer;
+  transition:all .25s ease;
+}
+.step-btn:hover{ border-color:var(--gold); color:var(--gold-soft); transform:translateY(-2px); }
+.step-hint{ font-size:11px; color:var(--text-3); }
+
+/* ===================== MENSAGEM CENTRAL (uma ideia por vez) ===================== */
+.stage{ position:relative; min-height:230px; display:flex; flex-direction:column; justify-content:center; }
+.stage-item{
+  position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center;
+  opacity:0; pointer-events:none; transition:opacity .4s ease;
+}
+.stage-item.show{ opacity:1; pointer-events:auto; }
+.stage-eyebrow{ font-family:var(--mono); font-size:10px; letter-spacing:2px; color:var(--gold-soft); text-transform:uppercase; margin-bottom:10px; }
+.stage-value{ font-size:clamp(22px,2.8vw,34px); font-weight:800; color:var(--text-1); margin-bottom:10px; }
+.stage-desc{ font-size:13.5px; color:var(--text-2); max-width:540px; line-height:1.6; }
+
+/* ===================== COMPARAÇÃO ===================== */
+.compare-wrap{ display:grid; grid-template-columns:1fr auto 1fr; gap:0; align-items:start; margin:10px 0 20px; }
+.compare-col{ padding:0 30px; border-radius:2px; transition:background .3s ease; }
+.compare-col.left{ padding-left:0; text-align:right; }
+.compare-col.right{ padding-right:0; }
+.compare-col:hover{ background:rgba(255,255,255,0.015); }
+.compare-divider{ width:1px; background:var(--line); position:relative; align-self:stretch; }
+.compare-divider::after{
+  content:"VS"; position:absolute; top:20px; left:50%; transform:translateX(-50%);
+  font-family:var(--mono); font-size:9px; color:var(--text-3); background:var(--bg-void); padding:5px 3px;
+}
+.compare-title{ font-size:14px; font-weight:800; letter-spacing:.3px; margin-bottom:6px; }
+.compare-col.left .compare-title{ color:var(--red-soft); }
+.compare-col.right .compare-title{ color:var(--green-soft); }
+.compare-summary{ font-size:11.5px; color:var(--text-2); line-height:1.5; margin-bottom:14px; max-width:260px; }
+.compare-col.left .compare-summary{ margin-left:auto; }
+.compare-chain{ display:flex; flex-direction:column; gap:8px; }
+.compare-col.left .compare-chain{ align-items:flex-end; }
+.compare-chain .cc-step{ font-size:12px; color:var(--text-2); opacity:0; transform:translateY(6px); transition:all .35s ease; }
+.compare-chain .cc-step.show{ opacity:1; transform:translateY(0); }
+
+.objective-line{ text-align:center; margin-top:6px; }
+.objective-line .ol-label{ font-family:var(--mono); font-size:9.5px; letter-spacing:2px; color:var(--text-3); text-transform:uppercase; }
+.objective-line .ol-value{ font-size:15px; font-weight:800; color:var(--gold-soft); margin-top:4px; }
+
+/* ===================== PROCESSO VERTICAL COMPACTO (5 passos, revelação sequencial) ===================== */
+.chain-compact{ display:flex; align-items:center; gap:0; flex-wrap:wrap; margin-bottom:10px; }
+.chain-compact .cp-step{
+  font-size:12.5px; font-weight:700; color:var(--text-3); padding:9px 18px; border:1px solid var(--line);
+  cursor:pointer; transition:all .3s ease;
+}
+.chain-compact .cp-step:hover{ border-color:var(--line-strong); color:var(--text-2); transform:translateY(-2px); }
+.chain-compact .cp-step.active{ color:var(--text-1); border-color:var(--gold); }
+.chain-compact .cp-arrow{ color:var(--text-3); padding:0 8px; font-size:12px; }
+
+.chain-detail{ min-height:76px; display:flex; align-items:center; }
+.chain-detail .cd-inner{ opacity:0; transform:translateY(8px); transition:all .35s ease; }
+.chain-detail .cd-inner.show{ opacity:1; transform:translateY(0); }
+.chain-detail .cd-title{ font-family:var(--mono); font-size:10px; letter-spacing:2px; color:var(--gold-soft); text-transform:uppercase; margin-bottom:6px; }
+.chain-detail .cd-text{ font-size:13.5px; color:var(--text-2); max-width:540px; line-height:1.55; }
+
+/* ===================== SVG PROCESS (slide 5) ===================== */
+.svg-process{ display:flex; align-items:center; justify-content:center; margin:10px 0 20px; }
+.svg-process svg{ max-width:100%; height:auto; }
+.process-caption{ text-align:center; margin-top:10px; }
+.process-caption .pc-label{ font-size:13px; font-weight:700; color:var(--text-1); opacity:0; transition:opacity .3s ease; }
+.process-caption .pc-label.show{ opacity:1; }
+
+/* ===================== LABORATÓRIO ===================== */
+.lab-selector{ display:flex; gap:0; justify-content:center; margin-bottom:30px; }
+.lab-tab{
+  font-size:15px; font-weight:800; letter-spacing:.5px; color:var(--text-3); padding:10px 26px;
+  border-bottom:2px solid var(--line); cursor:pointer; transition:all .3s ease; background:none; border-top:none; border-left:none; border-right:none;
+  font-family:inherit;
+}
+.lab-tab:hover{ color:var(--text-2); }
+.lab-tab.active{ color:var(--gold-soft); border-bottom-color:var(--gold); }
+.lab-detail{ text-align:center; min-height:150px; }
+.lab-panel{ display:none; }
+.lab-panel.active{ display:block; animation:fadeInSimple .35s ease; }
+@keyframes fadeInSimple{ from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:translateY(0);} }
+.lab-panel .lp-name{ font-size:30px; font-weight:800; color:var(--text-1); margin-bottom:8px; }
+.lab-panel .lp-summary{ font-size:12.5px; color:var(--text-2); max-width:420px; margin:0 auto 10px; line-height:1.55; }
+.lab-panel .lp-equip{ font-family:var(--mono); font-size:12px; color:var(--gold-soft); }
+.lab-icon{ margin:0 auto 14px; width:60px; height:60px; }
+.lab-final{ text-align:center; margin-top:26px; font-family:var(--mono); font-size:11px; letter-spacing:1.5px; color:var(--text-3); }
+.lab-final b{ color:var(--text-1); }
+
+/* ===================== ESTUDO DE CASO (revelação sequencial vertical) ===================== */
+.case-intro{ text-align:center; margin-bottom:30px; }
+.case-intro .ci-line{ font-size:clamp(17px,2vw,23px); font-weight:800; color:var(--text-1); line-height:1.35; }
+.case-intro .ci-line.dim{ color:var(--text-3); }
+
+.case-seq{ display:flex; flex-direction:column; gap:0; max-width:600px; margin:0 auto; }
+.case-seq .cq-step{
+  padding:12px 0; opacity:0; transform:translateX(-10px);
+  transition:all .4s ease;
+}
+.case-seq .cq-step.show{ opacity:1; transform:translateX(0); }
+.case-seq .cq-head{ display:flex; align-items:center; gap:16px; }
+.case-seq .cq-num{ font-family:var(--mono); font-size:11px; color:var(--text-3); min-width:24px; }
+.case-seq .cq-text{ font-size:14px; font-weight:700; color:var(--text-1); }
+.case-seq .cq-step.risk .cq-text{ color:var(--red-soft); }
+.case-seq .cq-summary{ font-size:11.5px; color:var(--text-2); margin:5px 0 0 40px; line-height:1.5; max-width:460px; }
+
+/* ===================== POP ===================== */
+.pop-steps{ display:flex; flex-wrap:wrap; gap:0; justify-content:center; margin-bottom:26px; }
+.pop-step-btn{
+  font-family:var(--mono); font-size:11px; color:var(--text-2); border:1px solid var(--line);
+  padding:9px 16px; cursor:pointer; background:none; transition:all .25s ease;
+}
+.pop-step-btn:hover{ border-color:var(--line-strong); color:var(--text-1); }
+.pop-step-btn.active{ color:var(--gold-soft); border-color:var(--gold); }
+.pop-expand{ text-align:center; min-height:60px; display:flex; align-items:center; justify-content:center; }
+.pop-expand p{ font-size:13.5px; color:var(--text-2); max-width:480px; opacity:0; transition:opacity .3s ease; }
+.pop-expand p.show{ opacity:1; }
+
+.formula-row{
+  display:flex; align-items:baseline; justify-content:center; gap:14px; margin-top:30px; flex-wrap:wrap;
+  text-align:center; padding-top:20px; border-top:1px solid var(--line);
+}
+.formula-row .f-term{ font-size:12.5px; font-weight:800; color:var(--text-3); letter-spacing:.5px; }
+.formula-row .f-term.result{ color:var(--gold-soft); font-size:15px; }
+.formula-row .f-op{ color:var(--text-3); font-size:12px; }
+
+/* ===================== CONCLUSÃO ===================== */
+.final-chain{ display:flex; align-items:center; justify-content:center; gap:0; flex-wrap:wrap; margin:0 0 34px; }
+.final-chain .fc-item{
+  font-size:12.5px; font-weight:700; color:var(--text-3); padding:9px 16px; border:1px solid var(--line);
+  opacity:.4; transition:all .4s ease; cursor:default;
+}
+.final-chain .fc-item.show{ opacity:1; color:var(--text-1); border-color:var(--gold); }
+.final-chain .fc-item.show:hover{ transform:translateY(-3px); box-shadow:0 6px 16px rgba(0,0,0,.3); }
+.final-chain .fc-arrow{ color:var(--text-3); padding:0 6px; }
+
+.final-statement{ text-align:center; opacity:0; transition:opacity .5s ease; }
+.final-statement.show{ opacity:1; }
+.final-statement .fs-line1{ font-size:clamp(18px,2.4vw,26px); font-weight:800; color:var(--text-1); line-height:1.3; }
+.final-statement .fs-line2{ font-size:clamp(18px,2.4vw,26px); font-weight:800; color:var(--gold-soft); line-height:1.3; }
+.final-formula{
+  text-align:center; margin-top:22px; font-family:var(--mono); font-size:11px; color:var(--text-3);
+  opacity:0; transition:opacity .5s ease .2s;
+}
+.final-formula.show{ opacity:1; }
+.final-formula b{ color:var(--text-2); }
+
+.refs-row{ display:flex; gap:0; justify-content:center; margin-top:40px; flex-wrap:wrap; }
+.ref-item{
+  padding:10px 20px; text-decoration:none; display:block; border-left:1px solid var(--line);
+  transition:opacity .2s ease, transform .2s ease;
+}
+.ref-item:first-child{ border-left:none; }
+.ref-item:hover{ opacity:.65; transform:translateY(-2px); }
+.ref-item .r-org{ font-size:11px; font-weight:700; color:var(--text-2); }
+.ref-item .r-doc{ font-family:var(--mono); font-size:9.5px; color:var(--text-3); margin-top:3px; }
+
+/* ===================== CAPA ===================== */
+.cover{ justify-content:center; padding-left:80px; }
+.cover-eyebrow{ font-family:var(--mono); font-size:11px; letter-spacing:3px; color:var(--gold-soft); text-transform:uppercase; margin-bottom:16px; opacity:0; }
+.cover-title{ font-size:clamp(30px,4.6vw,52px); font-weight:800; line-height:1.1; letter-spacing:-1.2px; color:var(--text-1); margin-bottom:16px; opacity:0; }
+.cover-title .line2{ color:var(--text-2); }
+.cover-sub{ font-size:14px; color:var(--text-2); max-width:460px; line-height:1.6; margin-bottom:34px; opacity:0; }
+.team-row{ display:flex; gap:0; margin-bottom:34px; opacity:0; }
+.team-item{ padding:0 24px 0 0; margin-right:24px; border-right:1px solid var(--line); transition:transform .2s ease; }
+.team-item:hover{ transform:translateY(-3px); }
+.team-item:last-child{ border-right:none; }
+.team-item .t-name{ font-size:12.5px; font-weight:800; letter-spacing:.5px; color:var(--text-1); margin-bottom:3px; }
+.team-item .t-role{ font-family:var(--mono); font-size:10px; color:var(--gold-soft); text-transform:uppercase; }
+.cover-quote{ font-size:13px; color:var(--text-2); font-style:italic; max-width:460px; border-left:2px solid var(--gold); padding-left:14px; opacity:0; }
+.cover-figure{ position:absolute; right:70px; top:50%; transform:translateY(-50%); width:280px; height:280px; opacity:0; }
+
+/* ===================== NAV ===================== */
+.nav-dock{
+  position:fixed; bottom:22px; left:50%; transform:translateX(-50%);
+  display:flex; align-items:center; gap:16px; background:rgba(19,20,23,0.9); border:1px solid var(--line);
+  padding:9px 16px; z-index:100; backdrop-filter:blur(8px);
+}
+.nav-btn{
+  width:30px; height:30px; border:1px solid var(--line); background:transparent; color:var(--text-1);
+  font-size:13px; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:all .25s ease;
+}
+.nav-btn:hover{ background:var(--gold); color:#0a0a0c; border-color:var(--gold); }
+.dots-row{ display:flex; gap:5px; }
+.dot{ width:5px; height:5px; border-radius:50%; background:var(--line-strong); cursor:pointer; transition:all .3s ease; }
+.dot.active{ background:var(--gold); width:15px; border-radius:3px; }
+.hint-text{ position:fixed; bottom:28px; right:32px; font-family:var(--mono); font-size:9.5px; color:var(--text-3); z-index:100; }
+
+@media(max-width:1000px){
+  .slide{ padding:80px 22px 90px; }
+  .compare-wrap{ grid-template-columns:1fr; }
+  .compare-divider{ display:none; }
+  .compare-col.left{ text-align:left; padding:0 0 20px; border-bottom:1px solid var(--line); margin-bottom:20px; }
+  .compare-col.left .compare-chain{ align-items:flex-start; }
+  .compare-col.left .compare-summary{ margin-left:0; }
+  .cover-figure{ display:none; }
+  .cover{ padding-left:22px; }
+  .team-row{ flex-wrap:wrap; gap:14px; }
+  .team-item{ border-right:none; margin-right:0; padding-right:0; }
+  .hint-text{ display:none; }
+  .lab-selector{ flex-wrap:wrap; }
+  .refs-row{ flex-direction:column; align-items:center; gap:14px; }
+  .ref-item{ border-left:none; }
+}
+</style>
+</head>
+<body>
+
+<div id="loading-screen">
+  <div class="loading-mark">Usina Vale do Etanol</div>
+  <div class="loading-title">Sistema PCTB</div>
+  <div class="loading-status" id="loadingStatus">Inicializando sistema...</div>
+  <div class="loading-bar-track"><div class="loading-bar-fill" id="loadingBarFill"></div></div>
+  <div class="loading-percent" id="loadingPercent">0%</div>
+</div>
+
+<div id="bg-layer"><div class="bg-glow"></div><div class="bg-grid"></div></div>
+<div class="vignette"></div>
+
+<header>
+  <div class="brand"><span class="dot"></span>PCTB · RECEPÇÃO DE CANA <span>&nbsp;|&nbsp; Grupo 1</span></div>
+  <div class="counter"><b id="currentNum">01</b> / 09</div>
+</header>
+<div class="progress-track"><div class="progress-fill" id="progressBar"></div></div>
+
+<div class="presentation" id="presentation">
+
+  <!-- SLIDE 1 — CAPA -->
+  <section class="slide cover active">
+    <div class="cover-eyebrow">PCTB · Grupo 1</div>
+    <div class="cover-title">RECEPÇÃO DE CANA<br><span class="line2">E PAGAMENTO POR SACAROSE</span></div>
+    <div class="cover-sub">Amostragem e Controle de Qualidade na Matéria-Prima</div>
+    <div class="team-row">
+      <div class="team-item"><div class="t-name">SIBELE</div><div class="t-role">Processo</div></div>
+      <div class="team-item"><div class="t-name">EWERTON</div><div class="t-role">Amostragem</div></div>
+      <div class="team-item"><div class="t-name">EDUARDO</div><div class="t-role">Laboratório</div></div>
+      <div class="team-item"><div class="t-name">RUAN</div><div class="t-role">Auditoria</div></div>
+    </div>
+    <div class="cover-quote">"Da matéria-prima ao resultado: representatividade, confiabilidade e decisão."</div>
+    <svg class="cover-figure" viewBox="0 0 300 300" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="150" cy="150" r="118" stroke="#c99a4a" stroke-opacity="0.2" stroke-width="1"/>
+      <circle cx="150" cy="150" r="88" stroke="#5a9c68" stroke-opacity="0.15" stroke-width="1"/>
+      <path d="M150 32 L240 90 L240 210 L150 268 L60 210 L60 90 Z" stroke="#ffffff" stroke-opacity="0.06" stroke-width="1"/>
+      <circle cx="150" cy="150" r="5" fill="#e0b869"/>
+    </svg>
+  </section>
+
+  <!-- SLIDE 2 — MAPEAMENTO -->
+  <section class="slide" data-init="flow2">
+    <div class="owner-tag"><b>PROCESSO</b> · Integrante 1</div>
+    <div class="q-title">Onde a amostra é retirada?</div>
+
+    <div class="flow-line">
+      <div class="flow-track"><div class="flow-progress" id="flow2Progress"></div></div>
+      <div class="flow-labels" id="flow2Labels">
+        <div class="fl-item" data-sub="Identificação da carga e rastreabilidade desde o recebimento."><span class="fl-dot"></span><span class="fl-name">Recepção</span><div class="fl-sub"></div></div>
+        <div class="fl-item" data-sub="Determina a massa recebida e associa ao registro da carga."><span class="fl-dot"></span><span class="fl-name">Pesagem</span><div class="fl-sub"></div></div>
+        <div class="fl-item critical" data-sub="Obtém uma parcela que deve representar a carga recebida."><span class="fl-dot"></span><span class="fl-name">Amostragem</span><div class="fl-sub"></div></div>
+        <div class="fl-item" data-sub="Prepara mecanicamente a cana e favorece a homogeneização."><span class="fl-dot"></span><span class="fl-name">Desfibramento</span><div class="fl-sub"></div></div>
+        <div class="fl-item" data-sub="Aplica força mecânica para extrair o caldo da matéria-prima."><span class="fl-dot"></span><span class="fl-name">Prensagem</span><div class="fl-sub"></div></div>
+        <div class="fl-item" data-sub="Transforma a amostra em dados analíticos por meio dos ensaios."><span class="fl-dot"></span><span class="fl-name">Laboratório</span><div class="fl-sub"></div></div>
+        <div class="fl-item" data-sub="Interpretado dentro do contexto da qualidade da amostragem."><span class="fl-dot"></span><span class="fl-name">Resultado</span><div class="fl-sub"></div></div>
+      </div>
+    </div>
+
+    <div class="critical-callout" id="flow2Callout">
+      <div class="cc-tag">Ponto crítico de controle</div>
+      <div class="cc-value">Sonda Oblíqua Mecânica — coleta antes do descarregamento</div>
+      <div class="cc-note">O equipamento permite padronizar a coleta em diferentes regiões da carga, favorecendo a representatividade.</div>
+    </div>
+
+    <div class="step-controls">
+      <button class="step-btn" id="flow2Next">Avançar etapa →</button>
+      <span class="step-hint" id="flow2Hint">Etapa 1 de 7</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 3 — METODOLOGIA -->
+  <section class="slide" data-init="stage3">
+    <div class="owner-tag"><b>AMOSTRAGEM</b> · Integrante 2</div>
+    <div class="q-title">Como garantimos representatividade?</div>
+
+    <div class="stage" id="stage3">
+      <div class="stage-item show" data-i="0">
+        <div class="stage-eyebrow">Fluxo</div>
+        <div class="stage-value">Caminhão → Sonda → Amostra</div>
+        <div class="stage-desc">A carga chega e uma pequena fração é retirada para representar o todo.</div>
+      </div>
+      <div class="stage-item" data-i="1">
+        <div class="stage-eyebrow">Desafio</div>
+        <div class="stage-value">A carga é heterogênea</div>
+        <div class="stage-desc">A distribuição de impurezas e características da cana pode variar entre regiões do caminhão.</div>
+      </div>
+      <div class="stage-item" data-i="2">
+        <div class="stage-eyebrow">Objetivo</div>
+        <div class="stage-value">Representar a carga</div>
+        <div class="stage-desc">A amostra precisa refletir, dentro do possível, a composição real da matéria-prima recebida.</div>
+      </div>
+      <div class="stage-item" data-i="3">
+        <div class="stage-eyebrow">Risco</div>
+        <div class="stage-value">Vício de amostragem</div>
+        <div class="stage-desc">Uma coleta concentrada em um único ponto pode distorcer o resultado analítico.</div>
+      </div>
+    </div>
+
+    <div class="step-controls">
+      <button class="step-btn" id="stage3Next">Avançar →</button>
+      <span class="step-hint" id="stage3Hint">1 de 4</span>
+    </div>
+
+    <div style="height:1px;background:var(--line);margin:26px 0 20px;"></div>
+
+    <div class="compare-wrap">
+      <div class="compare-col left">
+        <div class="compare-title">Manual</div>
+        <div class="compare-summary">Quando a região coletada não representa a composição da carga, o resultado pode não caracterizar corretamente a matéria-prima.</div>
+        <div class="compare-chain" id="compareLeft">
+          <div class="cc-step">Seleção de um ponto</div>
+          <div class="cc-step">Maior influência do operador</div>
+          <div class="cc-step">Risco de viés</div>
+        </div>
+      </div>
+      <div class="compare-divider"></div>
+      <div class="compare-col right">
+        <div class="compare-title">Sonda Mecânica</div>
+        <div class="compare-summary">Permite padronizar a coleta em diferentes regiões da carga, favorecendo a representatividade da amostra.</div>
+        <div class="compare-chain" id="compareRight">
+          <div class="cc-step">Coleta padronizada</div>
+          <div class="cc-step">Acesso a diferentes regiões</div>
+          <div class="cc-step">Favorece representatividade</div>
+        </div>
+      </div>
+    </div>
+    <div class="objective-line">
+      <div class="ol-label">Objetivo</div>
+      <div class="ol-value">Reduzir o viés</div>
+    </div>
+  </section>
+
+  <!-- SLIDE 4 — ACONDICIONAMENTO -->
+  <section class="slide" data-init="chain4">
+    <div class="owner-tag"><b>AMOSTRAGEM</b> · Integrante 2</div>
+    <div class="q-title">Como evitamos que a amostra se altere?</div>
+
+    <div class="chain-compact" id="chain4Steps">
+      <div class="cp-step" data-i="0">COLETAR</div><span class="cp-arrow">→</span>
+      <div class="cp-step" data-i="1">IDENTIFICAR</div><span class="cp-arrow">→</span>
+      <div class="cp-step" data-i="2">PRESERVAR</div><span class="cp-arrow">→</span>
+      <div class="cp-step" data-i="3">TRANSPORTAR</div><span class="cp-arrow">→</span>
+      <div class="cp-step" data-i="4">ANALISAR</div>
+    </div>
+
+    <div class="chain-detail" id="chain4Detail">
+      <div class="cd-inner show" data-i="0">
+        <div class="cd-title">Coletar</div>
+        <div class="cd-text">Amostra obtida conforme o procedimento estabelecido, com equipamento adequado.</div>
+      </div>
+      <div class="cd-inner" data-i="1">
+        <div class="cd-title">Identificar</div>
+        <div class="cd-text">Mantém a associação entre a amostra, a carga e o resultado analítico.</div>
+      </div>
+      <div class="cd-inner" data-i="2">
+        <div class="cd-title">Preservar</div>
+        <div class="cd-text">Busca reduzir alterações que possam modificar as características da amostra antes do ensaio.</div>
+      </div>
+      <div class="cd-inner" data-i="3">
+        <div class="cd-title">Transportar</div>
+        <div class="cd-text">Deve manter a integridade da amostra até sua chegada ao laboratório.</div>
+      </div>
+      <div class="cd-inner" data-i="4">
+        <div class="cd-title">Analisar</div>
+        <div class="cd-text">Executar a leitura de Brix e POL dentro do tempo estabelecido pelo método.</div>
+      </div>
+    </div>
+
+    <div class="step-controls">
+      <button class="step-btn" id="chain4Next">Próxima etapa →</button>
+      <span class="step-hint" id="chain4Hint">Etapa 1 de 5</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 5 — PREPARAÇÃO -->
+  <section class="slide" data-init="process5">
+    <div class="owner-tag"><b>LABORATÓRIO</b> · Integrante 3</div>
+    <div class="q-title">Como transformamos a cana em amostra analítica?</div>
+
+    <div class="svg-process">
+      <svg width="640" height="130" viewBox="0 0 640 130" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <g id="p5-cana">
+          <rect x="20" y="55" width="70" height="20" rx="4" stroke="#7fbf8c" stroke-width="1.5" fill="none"/>
+          <line x1="35" y1="55" x2="35" y2="75" stroke="#7fbf8c" stroke-width="1"/>
+          <line x1="50" y1="55" x2="50" y2="75" stroke="#7fbf8c" stroke-width="1"/>
+          <line x1="65" y1="55" x2="65" y2="75" stroke="#7fbf8c" stroke-width="1"/>
+          <line x1="80" y1="55" x2="80" y2="75" stroke="#7fbf8c" stroke-width="1"/>
+        </g>
+        <path d="M100 65 H 175" stroke="#5e6470" stroke-width="1" stroke-dasharray="4 4"/>
+        <g id="p5-desfib">
+          <circle cx="195" cy="58" r="5" fill="#c99a4a" opacity="0"/>
+          <circle cx="212" cy="70" r="4" fill="#c99a4a" opacity="0"/>
+          <circle cx="228" cy="60" r="6" fill="#c99a4a" opacity="0"/>
+          <circle cx="205" cy="80" r="3" fill="#c99a4a" opacity="0"/>
+          <circle cx="240" cy="75" r="4" fill="#c99a4a" opacity="0"/>
+        </g>
+        <path d="M255 65 H 330" stroke="#5e6470" stroke-width="1" stroke-dasharray="4 4"/>
+        <g id="p5-prensa">
+          <rect x="350" y="40" width="60" height="12" fill="#9a9fa8" opacity="0"/>
+          <rect x="350" y="78" width="60" height="12" fill="#9a9fa8" opacity="0"/>
+        </g>
+        <path d="M425 65 H 500" stroke="#5e6470" stroke-width="1" stroke-dasharray="4 4"/>
+        <g id="p5-caldo">
+          <path d="M535 55 C540 65 545 72 535 78 C525 72 530 65 535 55 Z" fill="#e0b869" opacity="0"/>
+        </g>
+        <path d="M555 65 H 600" stroke="#5e6470" stroke-width="1" stroke-dasharray="4 4"/>
+        <g id="p5-lab">
+          <rect x="600" y="50" width="30" height="30" rx="3" stroke="#7fbf8c" stroke-width="1.2" fill="none" opacity="0"/>
+        </g>
+      </svg>
+    </div>
+    <div class="process-caption">
+      <div class="pc-label show" id="p5Caption">Cana</div>
+    </div>
+
+    <div class="step-controls" style="justify-content:center;">
+      <button class="step-btn" id="p5Next">Avançar processo →</button>
+    </div>
+
+    <div class="chain-detail" style="justify-content:center; margin-top:8px;" id="p5Detail">
+      <div class="cd-inner show" data-i="0">
+        <div class="cd-text" style="text-align:center;">A cana coletada segue para a preparação mecânica.</div>
+      </div>
+      <div class="cd-inner" data-i="1">
+        <div class="cd-text" style="text-align:center;">O desfibramento fragmenta e homogeneíza a matéria-prima.</div>
+      </div>
+      <div class="cd-inner" data-i="2">
+        <div class="cd-text" style="text-align:center;">A prensagem hidráulica extrai o caldo sob pressão.</div>
+      </div>
+      <div class="cd-inner" data-i="3">
+        <div class="cd-text" style="text-align:center;">O caldo é a matriz utilizada nas determinações analíticas.</div>
+      </div>
+      <div class="cd-inner" data-i="4">
+        <div class="cd-text" style="text-align:center;">Segue ao laboratório para os ensaios previstos.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 6 — LABORATÓRIO -->
+  <section class="slide" data-init="lab6">
+    <div class="owner-tag"><b>LABORATÓRIO</b> · Integrante 3</div>
+    <div class="q-title">O que o laboratório procura?</div>
+
+    <div class="lab-selector">
+      <button class="lab-tab active" data-lab="brix">BRIX</button>
+      <button class="lab-tab" data-lab="pol">POL</button>
+      <button class="lab-tab" data-lab="imp">IMPUREZAS</button>
+    </div>
+
+    <div class="lab-detail">
+      <div class="lab-panel active" id="lab-brix">
+        <svg class="lab-icon" viewBox="0 0 64 64" fill="none"><path d="M32 8 L52 44 A20 20 0 1 1 12 44 Z" stroke="#e0b869" stroke-width="1.5"/><line x1="20" y1="40" x2="44" y2="40" stroke="#e0b869" stroke-width="1"/></svg>
+        <div class="lp-name">Brix</div>
+        <div class="lp-summary">Indica o teor de sólidos solúveis e auxilia na caracterização do caldo.</div>
+        <div class="lp-equip">Refratômetro</div>
+      </div>
+      <div class="lab-panel" id="lab-pol">
+        <svg class="lab-icon" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="22" stroke="#7fbf8c" stroke-width="1.5"/><line x1="32" y1="14" x2="32" y2="50" stroke="#7fbf8c" stroke-width="1"/><line x1="14" y1="32" x2="50" y2="32" stroke="#7fbf8c" stroke-width="1"/></svg>
+        <div class="lp-name">POL</div>
+        <div class="lp-summary">A determinação polarimétrica fornece informação relacionada à sacarose aparente da amostra.</div>
+        <div class="lp-equip">Sacarímetro / Polarímetro</div>
+      </div>
+      <div class="lab-panel" id="lab-imp">
+        <svg class="lab-icon" viewBox="0 0 64 64" fill="none">
+          <path d="M20 40 Q24 20 32 24 Q36 12 44 24" stroke="#7fbf8c" stroke-width="1.5"/>
+          <circle cx="20" cy="46" r="3" fill="#9a9fa8"/><circle cx="30" cy="48" r="4" fill="#9a9fa8"/><circle cx="42" cy="45" r="2.5" fill="#9a9fa8"/>
+        </svg>
+        <div class="lp-name">Impurezas</div>
+        <div class="lp-summary">Materiais vegetais e minerais presentes na carga influenciam sua caracterização.</div>
+        <div class="lp-equip">Inspeção / separação</div>
+      </div>
+    </div>
+
+    <div class="lab-final"><b>BRIX + POL + IMPUREZAS</b> → Caracterização da matéria-prima</div>
+  </section>
+
+  <!-- SLIDE 7 — ESTUDO DE CASO -->
+  <section class="slide" data-init="case7">
+    <div class="owner-tag"><b>AUDITORIA</b> · Integrante 4</div>
+    <div class="case-intro">
+      <div class="ci-line">Uma amostra pode estar correta</div>
+      <div class="ci-line dim">e ainda assim não representar a carga.</div>
+    </div>
+
+    <div class="case-seq" id="caseSeq">
+      <div class="cq-step">
+        <div class="cq-head"><span class="cq-num">01</span><span class="cq-text">Carga heterogênea</span></div>
+        <div class="cq-summary">A distribuição de impurezas pode variar entre regiões do caminhão.</div>
+      </div>
+      <div class="cq-step">
+        <div class="cq-head"><span class="cq-num">02</span><span class="cq-text">Coleta inadequada</span></div>
+        <div class="cq-summary">Uma coleta inadequada pode comprometer a representatividade da amostra.</div>
+      </div>
+      <div class="cq-step">
+        <div class="cq-head"><span class="cq-num">03</span><span class="cq-text">Amostra não representativa</span></div>
+        <div class="cq-summary">A parcela coletada não reflete a composição real da carga.</div>
+      </div>
+      <div class="cq-step">
+        <div class="cq-head"><span class="cq-num">04</span><span class="cq-text">Resultado distorcido</span></div>
+        <div class="cq-summary">O resultado pode ser válido para a amostra, mas não para a carga.</div>
+      </div>
+      <div class="cq-step risk">
+        <div class="cq-head"><span class="cq-num">05</span><span class="cq-text">Risco técnico + econômico</span></div>
+        <div class="cq-summary">O desvio deve ser registrado e tratado conforme o procedimento estabelecido.</div>
+      </div>
+    </div>
+
+    <div class="step-controls" style="justify-content:center; margin-top:20px;">
+      <button class="step-btn" id="case7Next">Revelar próxima etapa →</button>
+    </div>
+  </section>
+
+  <!-- SLIDE 8 — POP -->
+  <section class="slide" data-init="pop8">
+    <div class="owner-tag"><b>AUDITORIA</b> · Integrante 4</div>
+    <div class="q-title">Como o POP evita a falha?</div>
+
+    <div class="pop-steps" id="popSteps">
+      <button class="pop-step-btn active" data-pop="0">01 IDENTIFICAR</button>
+      <button class="pop-step-btn" data-pop="1">02 VERIFICAR</button>
+      <button class="pop-step-btn" data-pop="2">03 COLETAR</button>
+      <button class="pop-step-btn" data-pop="3">04 PRESERVAR</button>
+      <button class="pop-step-btn" data-pop="4">05 ANALISAR</button>
+      <button class="pop-step-btn" data-pop="5">06 REGISTRAR</button>
+    </div>
+
+    <div class="pop-expand">
+      <p class="show" data-pop="0">Garantir que a amostra possa ser relacionada à carga correspondente.</p>
+      <p data-pop="1">Confirmar as condições necessárias do equipamento antes da coleta.</p>
+      <p data-pop="2">Executar a amostragem conforme o procedimento definido.</p>
+      <p data-pop="3">Manter condições adequadas entre a coleta e a análise.</p>
+      <p data-pop="4">Realizar os ensaios previstos para caracterizar a amostra.</p>
+      <p data-pop="5">Documentar resultados e eventuais desvios do processo.</p>
+    </div>
+
+    <div class="formula-row">
+      <span class="f-term">PADRONIZAÇÃO</span><span class="f-op">+</span>
+      <span class="f-term">RASTREABILIDADE</span><span class="f-op">+</span>
+      <span class="f-term">REPRESENTATIVIDADE</span><span class="f-op">=</span>
+      <span class="f-term result">CONFIABILIDADE</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 9 — CONCLUSÃO -->
+  <section class="slide" data-init="final9">
+    <div class="owner-tag"><b>ENCERRAMENTO</b></div>
+
+    <div class="final-chain" id="finalChain">
+      <div class="fc-item" title="Identificação da carga">Recepção</div><span class="fc-arrow">↓</span>
+      <div class="fc-item" title="Representatividade">Amostragem</div><span class="fc-arrow">↓</span>
+      <div class="fc-item" title="Dados analíticos">Análise</div><span class="fc-arrow">↓</span>
+      <div class="fc-item" title="Interpretação">Resultado</div><span class="fc-arrow">↓</span>
+      <div class="fc-item" title="Ação">Decisão</div>
+    </div>
+
+    <div class="final-statement" id="finalStatement">
+      <div class="fs-line1">A qualidade do resultado</div>
+      <div class="fs-line2">começa na amostragem.</div>
+    </div>
+    <div class="final-formula" id="finalFormula">
+      <b>Representatividade + Rastreabilidade + Método</b> = Confiabilidade
+    </div>
+
+    <div class="refs-row">
+      <a class="ref-item" href="https://www.consecana.com.br/" target="_blank" rel="noopener">
+        <div class="r-org">CONSECANA-SP</div><div class="r-doc">Manual de Instruções</div>
+      </a>
+      <a class="ref-item" href="https://www.gov.br/anp/" target="_blank" rel="noopener">
+        <div class="r-org">ANP</div><div class="r-doc">PMQC</div>
+      </a>
+      <a class="ref-item" href="https://www.abnt.org.br/" target="_blank" rel="noopener">
+        <div class="r-org">ABNT</div><div class="r-doc">Normas Técnicas</div>
+      </a>
+      <a class="ref-item" href="https://www.gov.br/agricultura/" target="_blank" rel="noopener">
+        <div class="r-org">MAPA</div><div class="r-doc">Referência Institucional</div>
+      </a>
+    </div>
+  </section>
+
+</div>
+
+<div class="nav-dock">
+  <button class="nav-btn" id="prevBtn">‹</button>
+  <div class="dots-row" id="dots"></div>
+  <button class="nav-btn" id="nextBtn">›</button>
+</div>
+<div class="hint-text">← → NAVEGAR</div>
+
+<script>
+window.addEventListener('load', () => {
+  const tl = gsap.timeline();
+  tl.to('.loading-mark', { opacity: 1, duration: .5 })
+    .to('.loading-title', { opacity: 1, duration: .5 }, '-=.25')
+    .to('.loading-status', { opacity: 1, duration: .35 }, '-=.15')
+    .to('.loading-bar-track', { opacity: 1, duration: .35 }, '-=.15')
+    .to('.loading-percent', { opacity: 1, duration: .35 }, '-=.15');
+
+  const messages = ["Inicializando sistema...", "Carregando dados PCTB...", "Validando amostragem...", "Preparando apresentação..."];
+  const statusEl = document.getElementById('loadingStatus');
+  const barFill = document.getElementById('loadingBarFill');
+  const percentEl = document.getElementById('loadingPercent');
+  let progress = 0, msgIndex = 0;
+  statusEl.textContent = messages[0];
+
+  const loadInterval = setInterval(() => {
+    progress += Math.random() * 12 + 7;
+    if (progress >= 100) {
+      progress = 100; clearInterval(loadInterval);
+      setTimeout(() => {
+        gsap.to('#loading-screen', { opacity: 0, duration: .8, onComplete: () => {
+          document.getElementById('loading-screen').classList.add('hidden');
+          playIntro();
+        }});
+      }, 300);
+    }
+    barFill.style.width = progress + '%';
+    percentEl.textContent = Math.floor(progress) + '%';
+    const stage = Math.min(messages.length - 1, Math.floor(progress / 26));
+    if (stage !== msgIndex) { msgIndex = stage; statusEl.textContent = messages[msgIndex]; }
+  }, 320);
+});
+
+function playIntro() {
+  gsap.to('.cover-eyebrow, .cover-title, .cover-sub', { opacity: 1, duration: .6, stagger: .1, ease: 'power2.out' });
+  gsap.to('.team-row', { opacity: 1, duration: .5, delay: .35 });
+  gsap.to('.cover-quote', { opacity: 1, duration: .5, delay: .55 });
+  gsap.to('.cover-figure', { opacity: .9, duration: .8, delay: .45 });
+}
+
+const slides = document.querySelectorAll('.slide');
+const dotsContainer = document.getElementById('dots');
+const currentNum = document.getElementById('currentNum');
+const progressBar = document.getElementById('progressBar');
+let current = 0;
+
+slides.forEach((_, i) => {
+  const dot = document.createElement('div');
+  dot.classList.add('dot');
+  if (i === 0) dot.classList.add('active');
+  dot.addEventListener('click', () => goToSlide(i));
+  dotsContainer.appendChild(dot);
+});
+const dots = document.querySelectorAll('.dot');
+
+function goToSlide(index) {
+  if (index < 0 || index >= slides.length) return;
+  const outgoing = slides[current];
+  const incoming = slides[index];
+
+  gsap.to(outgoing, { opacity: 0, duration: .3, ease: 'power2.in', onComplete: () => outgoing.classList.remove('active') });
+  dots[current].classList.remove('active');
+  current = index;
+  incoming.classList.add('active');
+  gsap.fromTo(incoming, { opacity: 0 }, { opacity: 1, duration: .4, ease: 'power2.out', delay: .1 });
+  dots[current].classList.add('active');
+  currentNum.textContent = String(current + 1).padStart(2, '0');
+  progressBar.style.width = ((current + 1) / slides.length) * 100 + '%';
+}
+
+document.getElementById('nextBtn').addEventListener('click', () => goToSlide(current + 1));
+document.getElementById('prevBtn').addEventListener('click', () => goToSlide(current - 1));
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') goToSlide(current + 1);
+  if (e.key === 'ArrowLeft') goToSlide(current - 1);
+});
+let touchStartX = 0;
+document.addEventListener('touchstart', e => touchStartX = e.touches[0].clientX);
+document.addEventListener('touchend', e => {
+  const diff = touchStartX - e.changedTouches[0].clientX;
+  if (Math.abs(diff) > 50) { diff > 0 ? goToSlide(current + 1) : goToSlide(current - 1); }
+});
+
+/* SLIDE 2 */
+(function(){
+  const items = document.querySelectorAll('#flow2Labels .fl-item');
+  const progressEl = document.getElementById('flow2Progress');
+  const callout = document.getElementById('flow2Callout');
+  const nextBtn = document.getElementById('flow2Next');
+  const hint = document.getElementById('flow2Hint');
+  let step = 0;
+
+  items.forEach(it => { it.querySelector('.fl-sub').textContent = it.dataset.sub; });
+
+  function render() {
+    items.forEach((it, i) => it.classList.toggle('seen', i <= step));
+    progressEl.style.width = (step / (items.length - 1)) * 100 + '%';
+    hint.textContent = `Etapa ${step + 1} de ${items.length}`;
+    callout.classList.toggle('show', step === 2);
+    nextBtn.textContent = step >= items.length - 1 ? '↺ Reiniciar' : 'Avançar etapa →';
+  }
+  nextBtn.addEventListener('click', () => {
+    step = step >= items.length - 1 ? 0 : step + 1;
+    render();
+  });
+  items.forEach((it, i) => {
+    it.addEventListener('click', () => { step = i; render(); });
+  });
+  render();
+})();
+
+/* SLIDE 3 */
+(function(){
+  const stageItems = document.querySelectorAll('#stage3 .stage-item');
+  const nextBtn = document.getElementById('stage3Next');
+  const hint = document.getElementById('stage3Hint');
+  let s = 0;
+  nextBtn.addEventListener('click', () => {
+    stageItems[s].classList.remove('show');
+    s = (s + 1) % stageItems.length;
+    stageItems[s].classList.add('show');
+    hint.textContent = `${s + 1} de ${stageItems.length}`;
+  });
+
+  const leftSteps = document.querySelectorAll('#compareLeft .cc-step');
+  const rightSteps = document.querySelectorAll('#compareRight .cc-step');
+  const observerTarget = document.querySelector('[data-init="stage3"]');
+  let compareAnimated = false;
+
+  function animateCompare(){
+    if (compareAnimated) return;
+    compareAnimated = true;
+    leftSteps.forEach((el, i) => setTimeout(() => el.classList.add('show'), i * 150));
+    rightSteps.forEach((el, i) => setTimeout(() => el.classList.add('show'), i * 150 + 100));
+  }
+  const mo = new MutationObserver(() => {
+    if (observerTarget.classList.contains('active')) animateCompare();
+  });
+  mo.observe(observerTarget, { attributes: true, attributeFilter: ['class'] });
+})();
+
+/* SLIDE 4 */
+(function(){
+  const stepsEls = document.querySelectorAll('#chain4Steps .cp-step');
+  const detailEls = document.querySelectorAll('#chain4Detail .cd-inner');
+  const nextBtn = document.getElementById('chain4Next');
+  const hint = document.getElementById('chain4Hint');
+  let idx = 0;
+  function render(){
+    stepsEls.forEach((el,i) => el.classList.toggle('active', i === idx));
+    detailEls.forEach((el,i) => el.classList.toggle('show', i === idx));
+    hint.textContent = `Etapa ${idx+1} de ${stepsEls.length}`;
+  }
+  nextBtn.addEventListener('click', () => {
+    idx = (idx + 1) % stepsEls.length;
+    render();
+  });
+  stepsEls.forEach((el, i) => el.addEventListener('click', () => { idx = i; render(); }));
+  render();
+})();
+
+/* SLIDE 5 */
+(function(){
+  const nextBtn = document.getElementById('p5Next');
+  const caption = document.getElementById('p5Caption');
+  const detailEls = document.querySelectorAll('#p5Detail .cd-inner');
+  const captions = ['Cana', 'Desfibramento', 'Prensagem', 'Caldo', 'Laboratório'];
+  let idx = 0;
+
+  function renderSVG(){
+    const desfib = document.querySelectorAll('#p5-desfib circle');
+    const pressTop = document.querySelector('#p5-prensa rect:nth-child(1)');
+    const pressBottom = document.querySelector('#p5-prensa rect:nth-child(2)');
+    const caldo = document.querySelector('#p5-caldo path');
+    const lab = document.querySelector('#p5-lab rect');
+
+    desfib.forEach(c => gsap.to(c, { opacity: idx >= 1 ? 1 : 0, duration: .4 }));
+    gsap.to([pressTop, pressBottom], { opacity: idx >= 2 ? 1 : 0, duration: .4 });
+    gsap.to(caldo, { opacity: idx >= 3 ? 1 : 0, duration: .4 });
+    gsap.to(lab, { opacity: idx >= 4 ? 1 : 0, duration: .4 });
+
+    caption.textContent = captions[idx];
+    detailEls.forEach((el,i) => el.classList.toggle('show', i === idx));
+  }
+  nextBtn.addEventListener('click', () => {
+    idx = (idx + 1) % captions.length;
+    renderSVG();
+  });
+  renderSVG();
+})();
+
+/* SLIDE 6 */
+(function(){
+  const tabs = document.querySelectorAll('.lab-tab');
+  const panels = { brix: document.getElementById('lab-brix'), pol: document.getElementById('lab-pol'), imp: document.getElementById('lab-imp') };
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      tabs.forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      Object.values(panels).forEach(p => p.classList.remove('active'));
+      panels[tab.dataset.lab].classList.add('active');
+    });
+  });
+})();
+
+/* SLIDE 7 */
+(function(){
+  const steps = document.querySelectorAll('#caseSeq .cq-step');
+  const nextBtn = document.getElementById('case7Next');
+  let idx = 0;
+  nextBtn.addEventListener('click', () => {
+    if (idx < steps.length) { steps[idx].classList.add('show'); idx++; }
+    else { steps.forEach(s => s.classList.remove('show')); idx = 0; }
+    nextBtn.textContent = idx >= steps.length ? '↺ Reiniciar' : 'Revelar próxima etapa →';
+  });
+})();
+
+/* SLIDE 8 */
+(function(){
+  const btns = document.querySelectorAll('.pop-step-btn');
+  const paras = document.querySelectorAll('.pop-expand p');
+  btns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      btns.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      paras.forEach(p => p.classList.toggle('show', p.dataset.pop === btn.dataset.pop));
+    });
+  });
+})();
+
+/* SLIDE 9 */
+(function(){
+  const target = document.querySelector('[data-init="final9"]');
+  const items = document.querySelectorAll('#finalChain .fc-item');
+  const statement = document.getElementById('finalStatement');
+  const formula = document.getElementById('finalFormula');
+  let played = false;
+
+  function play(){
+    if (played) return;
+    played = true;
+    items.forEach((el, i) => setTimeout(() => el.classList.add('show'), i * 250));
+    setTimeout(() => statement.classList.add('show'), items.length * 250 + 200);
+    setTimeout(() => formula.classList.add('show'), items.length * 250 + 500);
+  }
+  const mo = new MutationObserver(() => { if (target.classList.contains('active')) play(); });
+  mo.observe(target, { attributes: true, attributeFilter: ['class'] });
+})();
+</script>
+
+</body>
+</html>
